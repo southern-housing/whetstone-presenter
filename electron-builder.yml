@@ -9,6 +9,7 @@ artifactName: Whetstone-Presenter-${os}.${ext}
 # program looks for a newer version of itself.
 publish: { provider: github, owner: southern-housing, repo: whetstone-presenter, releaseType: release }
 mac:
+  minimumSystemVersion: "13.0"
   icon: build/icon-mac.png
   category: public.app-category.productivity
   target: [{ target: dmg, arch: universal }, { target: zip, arch: universal }]
