@@ -1,4 +1,4 @@
-// Opens the real program against a local copy of the site: node test/run.mjs (needs Xvfb, 3840x1080)
+// Opens the real program against a local copy of the site: node scripts/walk.mjs (needs Xvfb, 3840x1080)
 import { createRequire } from 'node:module'; import fs from 'node:fs'; import assert from 'node:assert';
 const require = createRequire((process.env.SITE ?? process.cwd() + '/../whetstone') + '/package.json'); const { _electron } = require('playwright-core');
 const S = '/tmp/screens.json'; const d = (id, x) => ({ id, bounds: { x, y: 0, width: 1920, height: 1080 } });
