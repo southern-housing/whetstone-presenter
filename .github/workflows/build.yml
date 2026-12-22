@@ -1,0 +1,46 @@
+# Builds the Windows and Linux installers, then installs and opens the Windows one
+# on a real Windows machine. The Mac one is built and signed on Karlton's iMac,
+# because the signing certificate lives there.
+name: Build
+on: { workflow_dispatch: {}, push: { branches: [main] } }
+permissions: { contents: read }
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: node --test
+      - run: npx electron-builder --win nsis --x64 --publish never
+      - name: Install it and open it
+        shell: pwsh
+        run: |
+          Start-Process -Wait "dist\Whetstone-Presenter-win.exe" -ArgumentList '/S'
+          $exe = "$env:LOCALAPPDATA\Programs\whetstone-presenter\Whetstone Presenter.exe"
+          if (!(Test-Path $exe)) { Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Depth 1; throw "not installed" }
+          Test-Path "$env:USERPROFILE\Desktop\Whetstone Presenter.lnk"
+          Start-Process $exe -ArgumentList '--remote-debugging-port=9333'
+          $page = $null
+          foreach ($n in 1..30) { Start-Sleep 2; try { $page = (Invoke-RestMethod http://127.0.0.1:9333/json) | Where-Object { $_.type -eq 'page' } | Select-Object -First 1; if ($page.title) { break } } catch {} }
+          $page | Format-List title,url
+          if ($page.url -notlike 'https://whetstonebible.com/present*') { throw "did not open the presenter" }
+          Add-Type -AssemblyName System.Windows.Forms,System.Drawing
+          Start-Sleep 6
+          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $i = New-Object System.Drawing.Bitmap $b.Width,$b.Height
+          [System.Drawing.Graphics]::FromImage($i).CopyFromScreen($b.Location,[System.Drawing.Point]::Empty,$b.Size); $i.Save("$pwd\dist\windows.png")
+      - uses: actions/upload-artifact@v4
+        with: { name: windows, path: "dist/*.exe\ndist/*.png\ndist/latest*.yml\ndist/*.blockmap", retention-days: 14 }
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npx electron-builder --linux --x64 --publish never
+      - uses: actions/upload-artifact@v4
+        with: { name: linux, path: "dist/*.AppImage\ndist/*.deb\ndist/latest*.yml", retention-days: 14 }

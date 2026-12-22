@@ -1,0 +1,26 @@
+{
+  "name": "whetstone-presenter",
+  "productName": "Whetstone Presenter",
+  "version": "1.0.0",
+  "description": "Bible verses, announcements and sermon notes on your church's screens.",
+  "homepage": "https://whetstonebible.com/presenter",
+  "author": {
+    "name": "Whetstone",
+    "email": "karl@whetstonebible.com"
+  },
+  "license": "UNLICENSED",
+  "private": true,
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
+  },
+  "desktopName": "whetstone-presenter.desktop"
+}

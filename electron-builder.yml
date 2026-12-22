@@ -1,0 +1,40 @@
+appId: com.whetstonebible.presenter
+productName: Whetstone Presenter
+copyright: Copyright © 2026 Whetstone
+directories: { output: dist, buildResources: build }
+files: [main.cjs, places.cjs, offline.html, build/icon.png, package.json]
+electronLanguages: [en, en-US, es, es-419, ko, pt-BR, fr]
+artifactName: Whetstone-Presenter-${os}.${ext}
+# Installers live in their own public GitHub repository, which is also where the
+# program looks for a newer version of itself.
+publish: { provider: github, owner: southern-housing, repo: whetstone-presenter, releaseType: release }
+mac:
+  icon: build/icon-mac.png
+  category: public.app-category.productivity
+  target: [{ target: dmg, arch: universal }, { target: zip, arch: universal }]
+  hardenedRuntime: true
+  gatekeeperAssess: false
+  entitlements: build/mac.entitlements
+  entitlementsInherit: build/mac.entitlements
+  extendInfo:
+    NSMicrophoneUsageDescription: Whetstone listens for Bible verses during the sermon, only when you press Listen. The sound never leaves this computer.
+dmg: { title: Whetstone Presenter }
+win:
+  icon: build/icon.ico
+  target: [{ target: nsis, arch: x64 }]
+nsis:
+  oneClick: true
+  perMachine: false
+  createDesktopShortcut: always
+  shortcutName: Whetstone Presenter
+  deleteAppDataOnUninstall: false
+appx:
+  displayName: Whetstone Presenter
+  publisherDisplayName: Southern Housing LLC
+  backgroundColor: '#0b0b0b'
+linux:
+  syncDesktopName: true
+  icon: build/icon.png
+  category: AudioVideo
+  maintainer: karl@whetstonebible.com
+  target: [{ target: AppImage, arch: x64 }, { target: deb, arch: x64 }]
