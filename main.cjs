@@ -4,15 +4,16 @@
  * land on the projector by itself.
  *
  * The presenter itself is the website's, saved on this computer after the first
- * start, so it works with no internet and is never a version behind. This file only
- * does what a browser tab can't: find the screens, fill them, put them back after a
+ * start, so it works with no internet and is kept up to date by the page. This file
+ * only does what a browser tab can't: find the screens, fill them, put them back after a
  * cable comes loose, keep the computer awake, and not close by accident.
  */
 const { app, BrowserWindow, Menu, dialog, powerSaveBlocker, screen, session, shell, systemPreferences } = require('electron');
 const path = require('node:path');
 const { displayFor, viewOf } = require('./places.cjs');
 
-const START = process.env.WHETSTONE_URL || 'https://whetstonebible.com/present';
+// Another address is for the tests only. The installed program always opens ours.
+const START = (!app.isPackaged && process.env.WHETSTONE_URL) || 'https://whetstonebible.com/present';
 const HOME = new URL(START).origin;
 const MAC = process.platform === 'darwin';
 
@@ -52,7 +53,6 @@ function start() {
   screen.on('display-removed', settle);
   screen.on('display-added', () => setTimeout(settle, 1500)); // the projector needs a moment
   screen.on('display-metrics-changed', settle);
-  app.on('activate', () => { if (!booth) openBooth(); });
   updates();
 }
 
@@ -65,21 +65,13 @@ function openBooth() {
   });
   booth.once('ready-to-show', () => booth?.show());
   booth.on('page-title-updated', (e) => e.preventDefault());
-  booth.on('close', (e) => {
-    if (closing || screens.size === 0) return;
-    const press = dialog.showMessageBoxSync(booth, {
-      type: 'question', buttons: ['Keep it open', 'Close everything'], defaultId: 0, cancelId: 0,
-      message: 'Close the presenter?', detail: 'This also takes down what’s on your church’s screens.',
-    });
-    if (press === 0) e.preventDefault();
-    else closing = true;
-  });
+  booth.on('close', (e) => { if (!mayClose()) e.preventDefault(); });
   booth.on('closed', () => {
     booth = null; closing = false;
     for (const { win } of screens.values()) if (!win.isDestroyed()) win.destroy();
     if (!MAC) app.quit();
   });
-  guard(booth);
+  guard(booth, () => booth?.loadFile(path.join(__dirname, 'offline.html'), { query: { to: START } }));
   // The page asks "leave?" in a browser. Here the question above does that job, and
   // without this the window would refuse to close and say nothing.
   booth.webContents.on('will-prevent-unload', (e) => e.preventDefault());
@@ -92,22 +84,40 @@ function openBooth() {
   booth.loadURL(START);
 }
 
-/** Pages stay ours; anything else opens in the person's own browser. */
-function guard(win) {
-  win.webContents.on('will-navigate', (e, url) => {
-    if (url.startsWith('file:')) return;
+/** Quit, ⌘Q and the window's own button all ask, while anything is on the screens. */
+function mayClose() {
+  if (closing || !booth || screens.size === 0) return true;
+  closing = dialog.showMessageBoxSync(booth, {
+    type: 'question', buttons: ['Keep it open', 'Close everything'], defaultId: 0, cancelId: 0,
+    message: 'Close the presenter?', detail: 'This also takes down what’s on your church’s screens.',
+  }) === 1;
+  return closing;
+}
+// Before any window closes. Otherwise Quit takes the church's screens down first and asks after.
+app.on('before-quit', (e) => { if (!mayClose()) e.preventDefault(); });
+
+/** Pages stay ours; anything else opens in the person's own browser. `lost`: what
+ *  to do when a page can't be opened. */
+function guard(win, lost) {
+  const stay = (e, url) => {
     let ours = false;
     try { ours = new URL(url).origin === HOME; } catch { /* not an address */ }
     if (!ours) { e.preventDefault(); outside(url); }
-  });
+  };
+  win.webContents.on('will-navigate', stay);
+  // A page of ours that sends people somewhere else doesn't get to do it in here.
+  win.webContents.on('will-redirect', stay);
+  win.webContents.on('input-event', (_e, i) => { if (/^(mouseDown|keyDown|rawKeyDown|touchEnd|gestureTap)$/.test(i.type)) pressed = Date.now(); });
   // A page that crashes comes back by itself; what was on the screens is kept.
   win.webContents.on('render-process-gone', (_e, d) => { if (d.reason !== 'clean-exit') setTimeout(() => !win.isDestroyed() && win.reload(), 500); });
   win.webContents.on('did-fail-load', (_e, code, _d, _url, main) => {
-    if (main && code !== -3) win.loadFile(path.join(__dirname, 'offline.html'), { query: { to: START } });
+    if (main && code !== -3) lost();
   });
 }
+/** When someone last pressed something. Links open because a person pressed one, not by themselves. */
+let pressed = 0;
 function outside(url) {
-  if (/^(https|mailto):/i.test(url)) void shell.openExternal(url);
+  if (/^(https|mailto):/i.test(url) && Date.now() - pressed < 3000) void shell.openExternal(url);
 }
 
 /* ── the church's screens ────────────────────────────────────────────────── */
@@ -125,7 +135,11 @@ function openScreen(view, url) {
   });
   win.setMenuBarVisibility(false);
   screens.set(view, { win, displayId: null });
-  guard(win);
+  // The church never sees "connect to the internet". The screen stays black and tries again.
+  guard(win, () => {
+    void win.loadURL('data:text/html,<body style="background:%23000">').catch(() => undefined);
+    setTimeout(() => { if (!win.isDestroyed()) void win.loadURL(url).catch(() => undefined); }, 3000);
+  });
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.on('closed', () => { screens.delete(view); wake(); });
   win.once('ready-to-show', () => { if (!win.isDestroyed()) place(view); });
@@ -228,9 +242,14 @@ function menu() {
   ]);
 }
 
-/** Fetched quietly, put in place the next time it's closed. Never in the middle of a service. */
+/**
+ * Fetched quietly, put in place the next time it's closed. Never in the middle of a
+ * service. Only on a Mac, where the new version's signature is checked against this
+ * one's. Windows gets its updates from the Microsoft Store. The presenter's own page,
+ * which is nearly all of it, keeps itself up to date everywhere.
+ */
 function updates() {
-  if (!app.isPackaged || process.windowsStore || process.env.WHETSTONE_URL) return;
+  if (!app.isPackaged || !MAC) return;
   try {
     const { autoUpdater } = require('electron-updater');
     autoUpdater.autoDownload = true;

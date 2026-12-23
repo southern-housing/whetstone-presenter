@@ -31,10 +31,12 @@ Check: `security find-identity -v -p codesigning` lists "Developer ID Applicatio
 1. The website goes first. The program opens whetstonebible.com/present, so that page has to be live.
 2. Raise `version` in `package.json` and push. The **Build** workflow makes the Windows, Store and Linux files, and installs and opens the Windows ones on a real Windows computer.
 3. On the iMac: `npx electron-builder --mac --publish never`, signed and notarized (see below).
-4. Make a GitHub release named `v<version>` with these files, in this repository. It has to be **public** for the download buttons and the program's own updates to work.
+4. Make a GitHub release named `v<version>` with these files, in this repository. It has to be **public** for the download buttons and the Mac program's updates to work.
    `Whetstone-Presenter-win.exe`, `latest.yml`, `Whetstone-Presenter-mac.dmg`, `Whetstone-Presenter-mac.zip`, `latest-mac.yml`, `Whetstone-Presenter-linux.deb`, `Whetstone-Presenter-linux.AppImage`, `latest-linux.yml`, and the `.blockmap` files.
 5. Upload `Whetstone-Presenter-store.appx` to the Microsoft Store. Microsoft signs it.
 6. In the app's repository: `PRESENTER_OPEN = true`, and the Windows button points at the Store page.
+
+Only the Mac program updates itself, because a Mac checks that the new version carries the same signature. Windows updates come through the Store. The page inside, which is nearly all of the presenter, updates everywhere on its own.
 
 Without the Store, `Whetstone-Presenter-win.exe` still works, but Windows shows "Windows protected your PC" and people have to press **More info**, then **Run anyway**.
 

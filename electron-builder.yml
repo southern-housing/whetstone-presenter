@@ -3,6 +3,13 @@ productName: Whetstone Presenter
 copyright: Copyright © 2026 Whetstone
 directories: { output: dist, buildResources: build }
 files: [main.cjs, places.cjs, offline.html, build/icon.png, package.json]
+# The program can't be started as a bare Node, or with someone else's code in it.
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  onlyLoadAppFromAsar: true
+  resetAdHocDarwinSignature: true
 electronLanguages: [en, en-US, es, es-419, ko, pt-BR, fr]
 artifactName: Whetstone-Presenter-${os}.${ext}
 # Installers live in their own public GitHub repository, which is also where the
