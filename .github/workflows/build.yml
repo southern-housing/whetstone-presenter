@@ -81,5 +81,22 @@ jobs:
         with: { node-version: 24, cache: npm }
       - run: npm ci
       - run: npx electron-builder --linux --x64 --publish never
+      # Both files, opened the way a person would, with Ubuntu's own rules left on.
+      - name: Install it and open it
+        run: |
+          sysctl kernel.apparmor_restrict_unprivileged_userns || true
+          sudo apt-get install -y -qq xvfb imagemagick x11-apps libfuse2t64 > /dev/null
+          sudo apt-get install -y ./dist/Whetstone-Presenter-linux.deb | tail -2
+          Xvfb :7 -screen 0 1366x768x24 & export DISPLAY=:7; sleep 2
+          look() { # name, command
+            "${@:2}" --remote-debugging-port=9333 > "$1.log" 2>&1 & 
+            for n in $(seq 30); do sleep 2; url=$(curl -s http://127.0.0.1:9333/json | jq -r '[.[]|select(.type=="page")][0].url // ""' 2>/dev/null); [ -n "$url" ] && break; done
+            echo "$1 opened: $url"; sleep 5; import -window root "dist/$1.png"; tail -5 "$1.log"
+            pkill -f remote-debugging-port=9333; sleep 3
+            case "$url" in https://whetstonebible.com/present*) ;; *) echo "::error::$1 did not open the presenter"; return 1;; esac
+          }
+          look deb whetstone-presenter
+          chmod +x dist/Whetstone-Presenter-linux.AppImage
+          look appimage ./dist/Whetstone-Presenter-linux.AppImage
       - uses: actions/upload-artifact@v4
-        with: { name: linux, path: "dist/*.AppImage\ndist/*.deb\ndist/latest*.yml", retention-days: 14 }
+        with: { name: linux, path: "dist/*.AppImage\ndist/*.deb\ndist/*.png\ndist/latest*.yml", retention-days: 14 }
