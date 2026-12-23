@@ -52,11 +52,9 @@ jobs:
         shell: pwsh
         run: |
           reg add "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock" /t REG_DWORD /f /v AllowDevelopmentWithoutDevLicense /d 1
-          Copy-Item dist\Whetstone-Presenter-store.appx store.zip
-          Expand-Archive store.zip "$env:RUNNER_TEMP\store"
-          Remove-Item store.zip
+          $make = (Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin\*\x64\makeappx.exe" | Select-Object -Last 1).FullName
+          & $make unpack /nv /o /p dist\Whetstone-Presenter-store.appx /d "$env:RUNNER_TEMP\store" | Select-Object -Last 2
           Get-Content "$env:RUNNER_TEMP\store\AppxManifest.xml"
-          Remove-Item "$env:RUNNER_TEMP\store\AppxSignature.p7x","$env:RUNNER_TEMP\store\AppxBlockMap.xml","$env:RUNNER_TEMP\store\``[Content_Types``].xml" -ErrorAction SilentlyContinue
           Import-Module Appx -UseWindowsPowerShell
           Add-AppxPackage -Register "$env:RUNNER_TEMP\store\AppxManifest.xml"
           $p = Get-AppxPackage -Name $env:NAME
@@ -65,7 +63,7 @@ jobs:
           Start-Process "shell:AppsFolder\$($p.PackageFamilyName)!WhetstonePresenter"
           $on = $null
           foreach ($n in 1..20) { Start-Sleep 2; $on = Get-Process | Where-Object { $_.ProcessName -eq 'Whetstone Presenter' -and $_.MainWindowTitle }; if ($on) { break } }
-          if (!$on) { throw "did not open" }
+          if (!$on) { Get-Process | Where-Object { $_.ProcessName -like 'Whet*' } | Format-List ProcessName,Path,MainWindowTitle; throw "did not open" }
           $on | Format-List ProcessName,MainWindowTitle,Path
           Start-Sleep 8
           Add-Type -AssemblyName System.Windows.Forms,System.Drawing
