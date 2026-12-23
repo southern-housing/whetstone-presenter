@@ -29,10 +29,20 @@ nsis:
   createDesktopShortcut: always
   shortcutName: Whetstone Presenter
   deleteAppDataOnUninstall: false
+# The Microsoft Store's own package. Microsoft signs it, so Windows shows no warning.
+# identityName, publisher and publisherDisplayName must match Partner Center exactly
+# (Product identity page); the workflow passes them in from the repository's variables.
 appx:
+  artifactName: Whetstone-Presenter-store.${ext}
+  applicationId: WhetstonePresenter
+  identityName: Whetstone.Presenter.Test
+  publisher: CN=Whetstone-Test
   displayName: Whetstone Presenter
-  publisherDisplayName: Southern Housing LLC
+  publisherDisplayName: Southern Housing
   backgroundColor: '#0b0b0b'
+  languages: [en-US]
+  capabilities: [runFullTrust, internetClient, microphone]
+  minVersion: 10.0.19041.0
 linux:
   syncDesktopName: true
   icon: build/icon.png

@@ -33,6 +33,47 @@ jobs:
           [System.Drawing.Graphics]::FromImage($i).CopyFromScreen($b.Location,[System.Drawing.Point]::Empty,$b.Size); $i.Save("$pwd\dist\windows.png")
       - uses: actions/upload-artifact@v4
         with: { name: windows, path: "dist/*.exe\ndist/*.png\ndist/latest*.yml\ndist/*.blockmap", retention-days: 14 }
+  # The package for the Microsoft Store, opened the way the Store installs it.
+  store:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    env:
+      NAME: ${{ vars.STORE_IDENTITY_NAME || 'Whetstone.Presenter.Test' }}
+      PUBLISHER: ${{ vars.STORE_PUBLISHER || 'CN=Whetstone-Test' }}
+      SHOWN: ${{ vars.STORE_PUBLISHER_NAME || 'Southern Housing' }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - shell: pwsh
+        run: npx electron-builder --win appx --x64 --publish never "-c.appx.identityName=$env:NAME" "-c.appx.publisher=$env:PUBLISHER" "-c.appx.publisherDisplayName=$env:SHOWN"
+      - name: Install it and open it
+        shell: pwsh
+        run: |
+          reg add "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock" /t REG_DWORD /f /v AllowDevelopmentWithoutDevLicense /d 1
+          Copy-Item dist\Whetstone-Presenter-store.appx store.zip
+          Expand-Archive store.zip "$env:RUNNER_TEMP\store"
+          Remove-Item store.zip
+          Get-Content "$env:RUNNER_TEMP\store\AppxManifest.xml"
+          Remove-Item "$env:RUNNER_TEMP\store\AppxSignature.p7x","$env:RUNNER_TEMP\store\AppxBlockMap.xml","$env:RUNNER_TEMP\store\``[Content_Types``].xml" -ErrorAction SilentlyContinue
+          Import-Module Appx -UseWindowsPowerShell
+          Add-AppxPackage -Register "$env:RUNNER_TEMP\store\AppxManifest.xml"
+          $p = Get-AppxPackage -Name $env:NAME
+          if (!$p) { throw "not installed" }
+          $p | Format-List Name,Version,PackageFamilyName,Status
+          Start-Process "shell:AppsFolder\$($p.PackageFamilyName)!WhetstonePresenter"
+          $on = $null
+          foreach ($n in 1..20) { Start-Sleep 2; $on = Get-Process | Where-Object { $_.ProcessName -eq 'Whetstone Presenter' -and $_.MainWindowTitle }; if ($on) { break } }
+          if (!$on) { throw "did not open" }
+          $on | Format-List ProcessName,MainWindowTitle,Path
+          Start-Sleep 8
+          Add-Type -AssemblyName System.Windows.Forms,System.Drawing
+          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $i = New-Object System.Drawing.Bitmap $b.Width,$b.Height
+          [System.Drawing.Graphics]::FromImage($i).CopyFromScreen($b.Location,[System.Drawing.Point]::Empty,$b.Size); $i.Save("$pwd\dist\store.png")
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: store, path: "dist/*.appx\ndist/*.png", retention-days: 14 }
   linux:
     runs-on: ubuntu-latest
     timeout-minutes: 20
