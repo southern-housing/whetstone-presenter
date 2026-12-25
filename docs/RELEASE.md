@@ -31,7 +31,7 @@ Check: `security find-identity -v -p codesigning` lists "Developer ID Applicatio
 1. The website goes first. The program opens whetstonebible.com/present, so that page has to be live.
 2. Raise `version` in `package.json` and push. The **Build** workflow makes the Windows, Store and Linux files, and installs and opens the Windows ones on a real Windows computer.
 3. On the iMac: `npx electron-builder --mac --publish never`, signed and notarized (see below). Leave the Mac files out of a release until they are.
-4. Push a tag `v<version>`. The same workflow builds and opens everything again, then puts the Windows and Linux files in a **draft** release. Check it, write what's new, add the Mac files once there are signed ones, and publish it. It has to be published for the download buttons and the Mac program's updates to work. The files:
+4. The first push with a new version also puts the Windows and Linux files, once they've been opened, in a **draft** release. Check it, write what's new, add the Mac files once there are signed ones, and publish it. It has to be published for the download buttons and the Mac program's updates to work. The files:
    `Whetstone-Presenter-win.exe`, `latest.yml`, `Whetstone-Presenter-mac.dmg`, `Whetstone-Presenter-mac.zip`, `latest-mac.yml`, `Whetstone-Presenter-linux.deb`, `Whetstone-Presenter-linux.AppImage`, `latest-linux.yml`, and the `.blockmap` files.
 5. Upload `Whetstone-Presenter-store.appx` to the Microsoft Store. Microsoft signs it.
 6. In the app's repository, `INSTALLERS` in `src/lib/present/open.ts` lists the systems the download page offers. Add `'mac'` only once the signed and notarized file is in the release. When the Store listing is live, point the Windows button at it.
