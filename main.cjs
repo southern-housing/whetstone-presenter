@@ -9,6 +9,7 @@
  * cable comes loose, keep the computer awake, and not close by accident.
  */
 const { app, BrowserWindow, Menu, dialog, powerSaveBlocker, screen, session, shell, systemPreferences } = require('electron');
+const fs = require('node:fs');
 const path = require('node:path');
 const { displayFor, viewOf } = require('./places.cjs');
 
@@ -18,7 +19,7 @@ const HOME = new URL(START).origin;
 const MAC = process.platform === 'darwin';
 
 // Pretend screens, for the tests only. Never in the installed program.
-const pretend = () => (!app.isPackaged && process.env.WHETSTONE_SCREENS ? JSON.parse(require('node:fs').readFileSync(process.env.WHETSTONE_SCREENS, 'utf8')) : null);
+const pretend = () => (!app.isPackaged && process.env.WHETSTONE_SCREENS ? JSON.parse(fs.readFileSync(process.env.WHETSTONE_SCREENS, 'utf8')) : null);
 const displays = () => pretend() ?? screen.getAllDisplays();
 
 /** @type {BrowserWindow | null} */
@@ -130,7 +131,7 @@ function openScreen(view, url) {
   if (old && !old.win.isDestroyed()) { place(view); if (!old.displayId) old.win.focus(); return; }
   const win = new BrowserWindow({
     width: 1280, height: 720, show: false, backgroundColor: '#000000', autoHideMenuBar: true,
-    title: { front: 'Front screen', notes: 'Notes screen', pastor: 'Pastor’s screen' }[view],
+    title: { front: 'Front screen', notes: 'Notes screen', pastor: 'Pastor’s screen', stream: 'Words for the livestream' }[view],
     icon: path.join(__dirname, 'build', 'icon.png'), webPreferences: PAGE,
   });
   win.setMenuBarVisibility(false);
@@ -169,7 +170,8 @@ function place(view) {
     fill(s.win, false);
     const near = displays().find((d) => d.id === boothDisplay());
     const a = near?.workArea ?? near?.bounds ?? screen.getPrimaryDisplay().workArea;
-    const w = Math.min(640, a.width), h = Math.round((w * 9) / 16);
+    // The livestream's is read by another program, so it's as big as the video it goes in.
+    const w = Math.min(view === 'stream' ? 1280 : 640, a.width), h = Math.round((w * 9) / 16);
     s.win.setBounds({ x: a.x + a.width - w - 24, y: a.y + a.height - h - 24, width: w, height: h });
     s.win.showInactive();
     booth.focus();
@@ -186,7 +188,7 @@ function settle() {
     const here = displays().map((d) => d.id);
     for (const s of screens.values()) if (s.displayId !== null && !here.includes(s.displayId)) s.gone = true;
     // The front screen chooses first.
-    for (const view of ['front', 'notes', 'pastor']) {
+    for (const view of ['front', 'notes', 'pastor', 'stream']) {
       const s = screens.get(view);
       if (!s) continue;
       if (s.gone || s.displayId === null) { delete s.gone; place(view); }
@@ -209,6 +211,14 @@ function wake() {
 const MAY = new Set(['fullscreen', 'window-management', 'screen-wake-lock', 'persistent-storage', 'clipboard-sanitized-write', 'speaker-selection']);
 function permissions() {
   const s = session.defaultSession;
+  // Straight to Downloads, which is where the page says it is.
+  s.on('will-download', (_e, item) => {
+    const { name, ext } = path.parse(path.basename(item.getFilename()));
+    const at = (n) => path.join(app.getPath('downloads'), `${name}${n ? ` (${n})` : ''}${ext}`);
+    let n = 0;
+    while (fs.existsSync(at(n))) n += 1;
+    item.setSavePath(at(n));
+  });
   const ours = (url) => { try { return new URL(url).origin === HOME; } catch { return false; } };
   s.setPermissionCheckHandler((_wc, what, origin, d) => ours(origin) && (MAY.has(what) || (what === 'media' && d.mediaType !== 'video')));
   s.setPermissionRequestHandler(async (_wc, what, done, d) => {

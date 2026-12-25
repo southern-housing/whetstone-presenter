@@ -9,9 +9,11 @@ function churchDisplays(displays, boothId) {
  * front  -> the first church screen
  * notes  -> the second, or none if there is only one
  * pastor -> the last one that isn't already the front, or none
+ * stream -> none, ever: it's for a streaming program on this computer to pick up
  * "none" opens as a small window beside the booth, never on top of the front screen.
  */
 function displayFor(view, displays, boothId, taken = {}) {
+  if (view === 'stream') return null;
   const others = churchDisplays(displays, boothId);
   if (view === 'front') return others[0] ?? null;
   const free = others.slice(1).filter((d) => !Object.values(taken).includes(d.id));
@@ -19,14 +21,16 @@ function displayFor(view, displays, boothId, taken = {}) {
   return view === 'pastor' ? free[free.length - 1] : free[0];
 }
 
-const VIEWS = ['front', 'notes', 'pastor'];
+const VIEWS = ['front', 'notes', 'pastor', 'stream'];
 /** Which screen a link opens, or null when it isn't one of ours. */
 function viewOf(url, home) {
   let u;
   try { u = new URL(url); } catch { return null; }
   if (u.origin !== home || u.pathname !== '/present/screen') return null;
   const v = u.searchParams.get('view');
-  return VIEWS.includes(v) ? v : 'front';
+  if (v === null || v === '') return 'front';
+  // One this version doesn't know gets a small window, never the church's projector.
+  return VIEWS.includes(v) ? v : 'stream';
 }
 
 module.exports = { churchDisplays, displayFor, viewOf };
